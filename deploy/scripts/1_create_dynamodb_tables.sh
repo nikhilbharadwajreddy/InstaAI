@@ -1,7 +1,16 @@
 #!/bin/bash
 
+# Get script directory
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+DEPLOY_DIR="$( cd "${SCRIPT_DIR}/.." && pwd )"
+
 # Load configuration
-source ../config.sh
+if [ -f "${DEPLOY_DIR}/config.sh" ]; then
+    source "${DEPLOY_DIR}/config.sh"
+else
+    echo "Error: config.sh not found in ${DEPLOY_DIR}"
+    exit 1
+fi
 
 echo "Creating DynamoDB tables..."
 

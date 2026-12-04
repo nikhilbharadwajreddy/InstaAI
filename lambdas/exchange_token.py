@@ -10,10 +10,24 @@ logger = logging.getLogger(__name__)
 # Instagram App credentials
 CLIENT_ID = "2388890974807228"
 CLIENT_SECRET = os.getenv("INSTAGRAM_CLIENT_SECRET")  # Ensure this is set correctly in your environment
-REDIRECT_URI = "http://localhost:8000/auth-callback.html"
+REDIRECT_URI = "https://instagram360.vercel.app/dashboard/instagram/callback"
 
 def lambda_handler(event, context):
     try:
+        # Handle CORS preflight (OPTIONS request)
+        http_method = event.get("httpMethod") or event.get("requestContext", {}).get("httpMethod", "")
+        if http_method == "OPTIONS":
+            return {
+                "statusCode": 200,
+                "headers": {
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
+                    "Access-Control-Allow-Methods": "POST, OPTIONS",
+                    "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
+                    "Access-Control-Max-Age": "86400"
+                },
+                "body": ""
+            }
+        
         logger.info(f"Received event: {json.dumps(event)}")
         
         body = json.loads(event.get("body", "{}"))
@@ -25,12 +39,14 @@ def lambda_handler(event, context):
                 "statusCode": 400,
                 "headers": {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*"
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
                 },
                 "body": json.dumps({"error": "Missing authorization code"})
             }
 
         # STEP 1: Exchange authorization code for short-lived access token
+        # Instagram API with Instagram Login uses api.instagram.com for OAuth
+        # Reference: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login
         logger.info("Step 1: Exchanging authorization code for short-lived token")
         token_url = "https://api.instagram.com/oauth/access_token"
         payload = {
@@ -50,7 +66,7 @@ def lambda_handler(event, context):
                 "statusCode": response.status_code,
                 "headers": {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*"
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
                 },
                 "body": json.dumps({"error": "Failed to exchange authorization code", "details": response.text})
             }
@@ -65,7 +81,7 @@ def lambda_handler(event, context):
                 "statusCode": 400,
                 "headers": {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*"
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
                 },
                 "body": json.dumps({"error": "Invalid token response", "details": token_data})
             }
@@ -92,7 +108,7 @@ def lambda_handler(event, context):
                 "statusCode": 200,
                 "headers": {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*"
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
                 },
                 "body": json.dumps({
                     "access_token": short_lived_token,
@@ -110,7 +126,7 @@ def lambda_handler(event, context):
                 "statusCode": 200,
                 "headers": {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*"
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
                 },
                 "body": json.dumps({
                     "access_token": short_lived_token,
@@ -128,7 +144,7 @@ def lambda_handler(event, context):
             "statusCode": 200,
             "headers": {
                 "Content-Type": "application/json",
-                "Access-Control-Allow-Origin": "*"
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
             },
             "body": json.dumps({
                 "access_token": long_lived_token,
@@ -143,7 +159,7 @@ def lambda_handler(event, context):
             "statusCode": 500,
             "headers": {
                 "Content-Type": "application/json",
-                "Access-Control-Allow-Origin": "*"
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
             },
             "body": json.dumps({"error": str(e)})
         }

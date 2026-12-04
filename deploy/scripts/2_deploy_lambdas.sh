@@ -1,9 +1,23 @@
 #!/bin/bash
 
+# Get script directory
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+DEPLOY_DIR="$( cd "${SCRIPT_DIR}/.." && pwd )"
+PROJECT_ROOT="$( cd "${DEPLOY_DIR}/.." && pwd )"
+
 # Load configuration
-source ../config.sh
+if [ -f "${DEPLOY_DIR}/config.sh" ]; then
+    source "${DEPLOY_DIR}/config.sh"
+else
+    echo "Error: config.sh not found in ${DEPLOY_DIR}"
+    exit 1
+fi
 
 echo "Deploying Lambda functions..."
+
+# Create packages directory if it doesn't exist
+PACKAGES_DIR="${DEPLOY_DIR}/packages"
+mkdir -p "${PACKAGES_DIR}"
 
 # Function to deploy a Lambda
 deploy_lambda() {
@@ -15,12 +29,12 @@ deploy_lambda() {
     echo "Deploying ${FUNCTION_NAME}..."
     
     # Create deployment package
-    cd ../packages
+    cd "${PACKAGES_DIR}"
     rm -rf ${FUNCTION_NAME}
     mkdir -p ${FUNCTION_NAME}
     
     # Copy Lambda function
-    cp ../../lambdas/${LAMBDA_FILE} ${FUNCTION_NAME}/lambda_function.py
+    cp "${PROJECT_ROOT}/lambdas/${LAMBDA_FILE}" ${FUNCTION_NAME}/lambda_function.py
     
     # Install dependencies (boto3 is already available in Lambda runtime)
     # Only install requests if needed
@@ -98,11 +112,14 @@ EOF
     
     # Clean up
     rm -rf ${FUNCTION_NAME}
-    cd ../scripts
+    cd "${SCRIPT_DIR}"
 }
 
 # Deploy each Lambda function
 deploy_lambda ${EXCHANGE_TOKEN_FUNCTION} "lambda_function.lambda_handler" "exchange_token.py" '{"INSTAGRAM_CLIENT_SECRET":"'${INSTAGRAM_CLIENT_SECRET}'"}'
+
+# Wait a bit between deployments to avoid rate limits
+sleep 2
 
 deploy_lambda ${STORE_TOKEN_FUNCTION} "lambda_function.lambda_handler" "store_token.py" '{"TOKEN_TABLE_NAME":"'${TOKENS_TABLE}'"}'
 

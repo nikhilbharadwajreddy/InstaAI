@@ -34,7 +34,7 @@ def lambda_handler(event, context):
                     'statusCode': 200,
                     'headers': {
                         "Content-Type": "text/plain",
-                        "Access-Control-Allow-Origin": "*",
+                        "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                         "Access-Control-Allow-Methods": "GET, POST"
                     },
                     'body': challenge
@@ -72,7 +72,7 @@ def lambda_handler(event, context):
                 'statusCode': 200,
                 'headers': {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*",
+                        "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                     "Access-Control-Allow-Methods": "GET, POST"
                 },
                 'body': json.dumps({
@@ -92,7 +92,7 @@ def lambda_handler(event, context):
             'statusCode': 500,
             'headers': {
                 "Content-Type": "application/json",
-                "Access-Control-Allow-Origin": "*",
+                        "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                 "Access-Control-Allow-Methods": "GET, POST"
             },
             'body': json.dumps({'error': str(e)})

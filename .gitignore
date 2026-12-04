@@ -61,7 +61,8 @@ deploy/packages/
 
 # Configuration files with secrets
 deploy/config.sh
-DEPLOYMENT.md
+.env
+.env.local
 
 # OS files
 Thumbs.db

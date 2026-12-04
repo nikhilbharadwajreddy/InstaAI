@@ -11,6 +11,20 @@ token_table = dynamodb.Table(TOKEN_TABLE_NAME)
 
 def lambda_handler(event, context):
     try:
+        # Handle CORS preflight (OPTIONS request)
+        http_method = event.get("httpMethod") or event.get("requestContext", {}).get("httpMethod", "")
+        if http_method == "OPTIONS":
+            return {
+                "statusCode": 200,
+                "headers": {
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
+                    "Access-Control-Allow-Methods": "POST, OPTIONS",
+                    "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
+                    "Access-Control-Max-Age": "86400"
+                },
+                "body": ""
+            }
+        
         print("Received Event:", json.dumps(event))
         
         # Parse the request body. (Using "or '{}'" to default if body is None)
@@ -25,7 +39,7 @@ def lambda_handler(event, context):
                 'statusCode': 400,
                 'headers': {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                     "Access-Control-Allow-Methods": "POST, OPTIONS"
                 },
                 'body': json.dumps({'error': 'Missing required parameters: user_id and recipient_id'})
@@ -42,21 +56,21 @@ def lambda_handler(event, context):
             if not item:
                 return {
                     'statusCode': 404,
-                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "https://instagram360.vercel.app"},
                     'body': json.dumps({'error': 'User token not found'})
                 }
             access_token = item.get('access_token')
             if not access_token:
                 return {
                     'statusCode': 401,
-                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "https://instagram360.vercel.app"},
                     'body': json.dumps({'error': 'Access token not found'})
                 }
         except ClientError as e:
             print(f"Error retrieving token: {e}")
             return {
                 'statusCode': 500,
-                'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "https://instagram360.vercel.app"},
                 'body': json.dumps({'error': str(e)})
             }
         
@@ -70,7 +84,7 @@ def lambda_handler(event, context):
             if not message_text:
                 return {
                     'statusCode': 400,
-                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "https://instagram360.vercel.app"},
                     'body': json.dumps({'error': 'Missing message text for text message'})
                 }
             payload["message"] = {"text": message_text}
@@ -79,7 +93,7 @@ def lambda_handler(event, context):
             if not attachment_url:
                 return {
                     'statusCode': 400,
-                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "https://instagram360.vercel.app"},
                     'body': json.dumps({'error': 'Missing attachment_url for image message'})
                 }
             payload["message"] = {
@@ -93,7 +107,7 @@ def lambda_handler(event, context):
             if not attachment_url:
                 return {
                     'statusCode': 400,
-                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "https://instagram360.vercel.app"},
                     'body': json.dumps({'error': f'Missing attachment_url for {message_type} message'})
                 }
             payload["message"] = {
@@ -112,7 +126,7 @@ def lambda_handler(event, context):
             if not post_id:
                 return {
                     'statusCode': 400,
-                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "https://instagram360.vercel.app"},
                     'body': json.dumps({'error': 'Missing post_id for MEDIA_SHARE message'})
                 }
             payload["message"] = {
@@ -129,20 +143,29 @@ def lambda_handler(event, context):
         else:
             return {
                 'statusCode': 400,
-                'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "https://instagram360.vercel.app"},
                 'body': json.dumps({'error': f'Unsupported or missing message_type: {message_type}'})
             }
         
-        # According to the documentation, use /me/messages endpoint.
-        ig_api_url = "https://graph.instagram.com/v22.0/me/messages"
+        # Instagram API with Instagram Login uses graph.instagram.com endpoints
+        # No Facebook Page required - use Instagram Business Account ID directly
+        # Reference: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login
         
-        # Set headers with the access token in the Authorization header.
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {access_token}"
+        # Use Instagram Graph API endpoint for sending messages
+        # The user_id is the Instagram Business Account ID
+        api_url = f"https://graph.instagram.com/v22.0/{user_id}/messages"
+        
+        # Add access token as query parameter
+        params = {
+            'access_token': access_token
         }
         
-        response = requests.post(ig_api_url, headers=headers, json=payload)
+        # Set headers
+        headers = {
+            "Content-Type": "application/json"
+        }
+        
+        response = requests.post(api_url, headers=headers, params=params, json=payload)
         result = response.json()
         print("Instagram API Response:", result)
         
@@ -151,7 +174,7 @@ def lambda_handler(event, context):
                 'statusCode': response.status_code,
                 'headers': {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                     "Access-Control-Allow-Methods": "POST, OPTIONS"
                 },
                 'body': json.dumps({
@@ -164,7 +187,7 @@ def lambda_handler(event, context):
                 'statusCode': response.status_code,
                 'headers': {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*"
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
                 },
                 'body': json.dumps({
                     'error': result.get('error', {}).get('message', 'Unknown error'),
@@ -179,7 +202,7 @@ def lambda_handler(event, context):
             'statusCode': 500,
             'headers': {
                 "Content-Type": "application/json",
-                "Access-Control-Allow-Origin": "*"
+                "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
             },
             'body': json.dumps({'error': str(e)})
         }

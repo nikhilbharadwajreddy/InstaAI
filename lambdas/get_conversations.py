@@ -11,6 +11,20 @@ token_table = dynamodb.Table(TOKEN_TABLE_NAME)
 
 def lambda_handler(event, context):
     try:
+        # Handle CORS preflight (OPTIONS request)
+        http_method = event.get("httpMethod") or event.get("requestContext", {}).get("httpMethod", "")
+        if http_method == "OPTIONS":
+            return {
+                "statusCode": 200,
+                "headers": {
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
+                    "Access-Control-Allow-Methods": "GET, OPTIONS",
+                    "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
+                    "Access-Control-Max-Age": "86400"
+                },
+                "body": ""
+            }
+        
         print("Received Event:", json.dumps(event))
         
         # Parse query parameters from the event
@@ -22,7 +36,7 @@ def lambda_handler(event, context):
                 'statusCode': 400,
                 'headers': {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                     "Access-Control-Allow-Methods": "GET, OPTIONS"
                 },
                 'body': json.dumps({'error': 'Missing user_id parameter'})
@@ -41,7 +55,7 @@ def lambda_handler(event, context):
                     'statusCode': 404,
                     'headers': {
                         "Content-Type": "application/json",
-                        "Access-Control-Allow-Origin": "*"
+                        "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
                     },
                     'body': json.dumps({'error': 'User token not found'})
                 }
@@ -52,7 +66,7 @@ def lambda_handler(event, context):
                     'statusCode': 401,
                     'headers': {
                         "Content-Type": "application/json",
-                        "Access-Control-Allow-Origin": "*"
+                        "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
                     },
                     'body': json.dumps({'error': 'Access token not found'})
                 }
@@ -62,21 +76,25 @@ def lambda_handler(event, context):
                 'statusCode': 500,
                 'headers': {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*"
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
                 },
                 'body': json.dumps({'error': str(e)})
             }
         
-        # Build the Instagram Graph API URL for conversations
-        ig_api_url = "https://graph.instagram.com/v22.0/me/conversations"
+        # Instagram API with Instagram Login uses graph.instagram.com endpoints
+        # No Facebook Page required - use Instagram Business Account ID directly
+        # Reference: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login
+        
+        # Get conversations using Instagram Graph API
+        # The user_id is the Instagram Business Account ID
+        api_url = f"https://graph.instagram.com/v22.0/{user_id}/conversations"
         params = {
-            'platform': 'instagram',
             'fields': 'id,participants{id,username,profile_pic_url},updated_time',
             'access_token': access_token
         }
         
         # Call the Instagram Graph API
-        api_response = requests.get(ig_api_url, params=params)
+        api_response = requests.get(api_url, params=params)
         result = api_response.json()
         print("Instagram API Response (truncated):", json.dumps(result)[:500])
         
@@ -85,7 +103,7 @@ def lambda_handler(event, context):
                 'statusCode': 200,
                 'headers': {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                     "Access-Control-Allow-Methods": "GET, OPTIONS"
                 },
                 'body': json.dumps(result)
@@ -96,7 +114,7 @@ def lambda_handler(event, context):
                 'statusCode': api_response.status_code,
                 'headers': {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*"
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
                 },
                 'body': json.dumps({
                     'error': error_details.get('message', 'Unknown error'),
@@ -111,7 +129,7 @@ def lambda_handler(event, context):
             'statusCode': 500,
             'headers': {
                 "Content-Type": "application/json",
-                "Access-Control-Allow-Origin": "*"
+                "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
             },
             'body': json.dumps({'error': str(e)})
         }

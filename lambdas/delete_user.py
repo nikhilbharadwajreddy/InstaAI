@@ -15,6 +15,20 @@ token_table = dynamodb.Table(TOKEN_TABLE_NAME)
 
 def lambda_handler(event, context):
     try:
+        # Handle CORS preflight (OPTIONS request)
+        http_method = event.get("httpMethod") or event.get("requestContext", {}).get("httpMethod", "")
+        if http_method == "OPTIONS":
+            return {
+                "statusCode": 200,
+                "headers": {
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
+                    "Access-Control-Allow-Methods": "POST, OPTIONS",
+                    "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
+                    "Access-Control-Max-Age": "86400"
+                },
+                "body": ""
+            }
+        
         logger.info(f"Received event: {json.dumps(event)}")
         
         # Parse the request body
@@ -64,7 +78,7 @@ def build_response(status_code, body):
         'statusCode': status_code,
         'headers': {
             'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Origin': 'https://instagram360.vercel.app',
             'Access-Control-Allow-Methods': 'POST, OPTIONS'
         },
         'body': json.dumps(body)

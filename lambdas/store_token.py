@@ -24,7 +24,7 @@ def lambda_handler(event, context):
             return {
                 "statusCode": 200,
                 "headers": {
-                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                     "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
                     "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
                     "Access-Control-Max-Age": "86400"
@@ -43,7 +43,7 @@ def lambda_handler(event, context):
                 'statusCode': 400,
                 'headers': {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                     "Access-Control-Allow-Methods": "POST, OPTIONS"
                 },
                 'body': json.dumps({'error': 'Missing required parameters: access_token and token_type'})
@@ -56,7 +56,7 @@ def lambda_handler(event, context):
                 'statusCode': 400,
                 'headers': {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                     "Access-Control-Allow-Methods": "POST, OPTIONS"
                 },
                 'body': json.dumps({'error': 'Invalid token', 'details': validation})
@@ -89,7 +89,7 @@ def lambda_handler(event, context):
             'statusCode': 200,
             'headers': {
                 "Content-Type": "application/json",
-                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                 "Access-Control-Allow-Methods": "POST, OPTIONS"
             },
             'body': json.dumps({
@@ -108,7 +108,7 @@ def lambda_handler(event, context):
             'statusCode': 500,
             'headers': {
                 "Content-Type": "application/json",
-                "Access-Control-Allow-Origin": "*"
+                "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
             },
             'body': json.dumps({'error': str(e)})
         }

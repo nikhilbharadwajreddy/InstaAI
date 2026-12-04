@@ -11,6 +11,20 @@ events_table = dynamodb.Table(EVENTS_TABLE_NAME)
 
 def lambda_handler(event, context):
     try:
+        # Handle CORS preflight (OPTIONS request)
+        http_method = event.get("httpMethod") or event.get("requestContext", {}).get("httpMethod", "")
+        if http_method == "OPTIONS":
+            return {
+                "statusCode": 200,
+                "headers": {
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
+                    "Access-Control-Allow-Methods": "GET, OPTIONS",
+                    "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
+                    "Access-Control-Max-Age": "86400"
+                },
+                "body": ""
+            }
+        
         print("Received Event:", json.dumps(event))
         
         # Parse the request
@@ -23,7 +37,7 @@ def lambda_handler(event, context):
                 'statusCode': 400,
                 'headers': {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                     "Access-Control-Allow-Methods": "GET, OPTIONS"
                 },
                 'body': json.dumps({'error': 'Missing user_id parameter'})
@@ -70,7 +84,7 @@ def lambda_handler(event, context):
             'statusCode': 200,
             'headers': {
                 "Content-Type": "application/json",
-                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                 "Access-Control-Allow-Methods": "GET, OPTIONS"
             },
             'body': json.dumps({
@@ -84,7 +98,7 @@ def lambda_handler(event, context):
             'statusCode': 500,
             'headers': {
                 "Content-Type": "application/json",
-                "Access-Control-Allow-Origin": "*"
+                "Access-Control-Allow-Origin": "https://instagram360.vercel.app"
             },
             'body': json.dumps({'error': str(e)})
         }

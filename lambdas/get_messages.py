@@ -15,6 +15,20 @@ messages_table = dynamodb.Table(MESSAGES_TABLE_NAME)
 
 def lambda_handler(event, context):
     try:
+        # Handle CORS preflight (OPTIONS request)
+        http_method = event.get("httpMethod") or event.get("requestContext", {}).get("httpMethod", "")
+        if http_method == "OPTIONS":
+            return {
+                "statusCode": 200,
+                "headers": {
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
+                    "Access-Control-Allow-Methods": "GET, OPTIONS",
+                    "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
+                    "Access-Control-Max-Age": "86400"
+                },
+                "body": ""
+            }
+        
         print("Received Event:", json.dumps(event))
         
         # Parse query parameters from the event
@@ -27,7 +41,7 @@ def lambda_handler(event, context):
                 'statusCode': 400,
                 'headers': {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                     "Access-Control-Allow-Methods": "GET, OPTIONS"
                 },
                 'body': json.dumps({'error': 'Missing user_id parameter'})
@@ -43,42 +57,46 @@ def lambda_handler(event, context):
             if not item:
                 return {
                     'statusCode': 404,
-                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "https://instagram360.vercel.app"},
                     'body': json.dumps({'error': 'User token not found'})
                 }
             access_token = item.get('access_token')
             if not access_token:
                 return {
                     'statusCode': 401,
-                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "https://instagram360.vercel.app"},
                     'body': json.dumps({'error': 'Access token not found'})
                 }
         except ClientError as e:
             print(f"Error retrieving token: {e}")
             return {
                 'statusCode': 500,
-                'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "https://instagram360.vercel.app"},
                 'body': json.dumps({'error': str(e)})
             }
+        
+        # Instagram API with Instagram Login uses graph.instagram.com endpoints
+        # Reference: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login
         
         # Determine endpoint and fields based on the presence of conversation_id.
         # - If conversation_id is provided: get messages in that conversation.
         # - Otherwise, list conversations.
         if conversation_id:
-            ig_api_url = f"https://graph.instagram.com/v22.0/{conversation_id}"
-            fields = "messages"
+            # Get messages from a specific conversation
+            api_url = f"https://graph.instagram.com/v22.0/{conversation_id}/messages"
+            params = {
+                'fields': 'id,created_time,from,to,message,attachments',
+                'access_token': access_token
+            }
         else:
-            ig_api_url = "https://graph.instagram.com/v22.0/me/conversations"
-            fields = "id,updated_time"
+            # List conversations for the Instagram Business Account
+            api_url = f"https://graph.instagram.com/v22.0/{user_id}/conversations"
+            params = {
+                'fields': 'id,participants{id,username,profile_pic_url},updated_time',
+                'access_token': access_token
+            }
         
-        params = {
-            'fields': fields,
-            'access_token': access_token
-        }
-        if not conversation_id:
-            params['platform'] = 'instagram'
-        
-        api_response = requests.get(ig_api_url, params=params)
+        api_response = requests.get(api_url, params=params)
         if api_response.text:
             result = api_response.json()
         else:
@@ -86,21 +104,26 @@ def lambda_handler(event, context):
         print("Instagram API Response (truncated):", json.dumps(result)[:500])
         
         if api_response.status_code == 200:
-            # If conversation_id is provided, fetch full details for each message.
-            if conversation_id and 'messages' in result and 'data' in result['messages']:
-                full_messages = fetch_full_messages(result['messages']['data'], access_token)
-                # Optionally, store these full messages in DynamoDB.
-                store_messages(full_messages, user_id, conversation_id)
-                response_body = {"messages": full_messages, "conversation_id": conversation_id}
+            # If conversation_id is provided, we get messages directly
+            if conversation_id:
+                # Response structure: {"data": [messages...], "paging": {...}}
+                messages_data = result.get('data', [])
+                # Store messages in DynamoDB
+                store_messages(messages_data, user_id, conversation_id)
+                response_body = {
+                    "messages": messages_data,
+                    "conversation_id": conversation_id,
+                    "paging": result.get('paging', {})
+                }
             else:
-                # No conversation_id means we are listing conversations.
+                # No conversation_id means we are listing conversations
                 response_body = result
             
             return {
                 'statusCode': 200,
                 'headers': {
                     "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Origin": "https://instagram360.vercel.app",
                     "Access-Control-Allow-Methods": "GET, OPTIONS"
                 },
                 'body': json.dumps(response_body)
@@ -109,7 +132,7 @@ def lambda_handler(event, context):
             error_details = result.get('error', {})
             return {
                 'statusCode': api_response.status_code,
-                'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "https://instagram360.vercel.app"},
                 'body': json.dumps({
                     'error': error_details.get('message', 'Unknown error'),
                     'error_code': error_details.get('code', 'unknown'),
@@ -121,15 +144,16 @@ def lambda_handler(event, context):
         print(f"Lambda Error: {str(e)}")
         return {
             'statusCode': 500,
-            'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    'headers': {"Content-Type": "application/json", "Access-Control-Allow-Origin": "https://instagram360.vercel.app"},
             'body': json.dumps({'error': str(e)})
         }
 
 def get_message_details(message_id, access_token):
     """Retrieve full details for a given message_id."""
+    # Instagram API with Instagram Login uses graph.instagram.com
     msg_url = f"https://graph.instagram.com/v22.0/{message_id}"
     params = {
-        "fields": "id,created_time,from,to,message",
+        "fields": "id,created_time,from,to,message,attachments",
         "access_token": access_token
     }
     response = requests.get(msg_url, params=params)
@@ -138,24 +162,6 @@ def get_message_details(message_id, access_token):
     else:
         print(f"Failed to retrieve details for {message_id}: {response.status_code}")
         return None
-
-def fetch_full_messages(message_list, access_token):
-    """Fetch full details for each message concurrently."""
-    full_messages = []
-    with ThreadPoolExecutor(max_workers=5) as executor:
-        future_to_msg_id = {
-            executor.submit(get_message_details, msg['id'], access_token): msg['id']
-            for msg in message_list if 'id' in msg
-        }
-        for future in as_completed(future_to_msg_id):
-            msg_id = future_to_msg_id[future]
-            try:
-                details = future.result()
-                if details:
-                    full_messages.append(details)
-            except Exception as e:
-                print(f"Error fetching details for message {msg_id}: {e}")
-    return full_messages
 
 def store_messages(messages, user_id, conversation_id):
     """Store detailed messages in DynamoDB for historical record."""
